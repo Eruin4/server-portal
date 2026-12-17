@@ -1,0 +1,14 @@
+[Unit]
+Description=eruinserver tailnet portal (port shortcuts, Hermes cron / timers / crontab viewer)
+
+[Service]
+Environment=PORTAL_PORT=8770
+Environment=PORTAL_ALLOWED_LOGINS=owner@example.com
+ExecStart=/usr/bin/python3 -B /home/eruin/project/eruin-portal/server.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+# NoNewPrivileges would block the setgid `crontab -l`.
+
+[Install]
+WantedBy=default.target

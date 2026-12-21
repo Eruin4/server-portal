@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eruinserver</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f4f4f2; --card:#fff; --fg:#1d1d1b; --muted:#6b6b66; --line:#e2e2de;
+          --on:#1f7a4d; --off:#8a8a84; --warn:#b3541e; --btn:#ececE8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --card:#21211f; --fg:#ececea; --muted:#9a9a94; --line:#33332f; --on:#4cc38a; --off:#77776f; --warn:#f0915a; --btn:#2c2c29; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+  main { max-width:620px; margin:0 auto; padding:16px 14px 40px; }
+  header { display:flex; align-items:baseline; justify-content:space-between; margin:4px 2px 14px; }
+  h1 { font-size:20px; margin:0; }
+  a.peer { color:var(--fg); font-size:14px; text-decoration:none; border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin-right:4px; }
+  #refresh { background:none; border:1px solid var(--line); color:var(--fg); border-radius:8px; padding:6px 12px; font-size:14px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  h2 { font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+  h3 { font-size:13px; margin:14px 0 6px; color:var(--muted); font-weight:600; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:8px; }
+  a.tile { display:block; text-decoration:none; color:inherit; border:1px solid var(--line); border-radius:11px; padding:11px 12px; }
+  a.tile:active { background:var(--btn); }
+  a.tile b { display:flex; justify-content:space-between; align-items:center; font-size:15px; }
+  a.tile small { display:block; color:var(--muted); font-size:12.5px; margin-top:2px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--off); display:inline-block; }
+  .dot.up { background:var(--on); } .dot.down { background:var(--warn); }
+  .job { padding:9px 0; border-top:1px solid var(--line); }
+  .job:first-of-type { border-top:0; }
+  .job .top { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .job .name { font-weight:600; font-size:14.5px; }
+  .job .meta { color:var(--muted); font-size:12.5px; }
+  .badge { font-size:12px; font-weight:600; white-space:nowrap; color:var(--off); }
+  .badge.ok { color:var(--on); } .badge.bad { color:var(--warn); }
+  .err { color:var(--warn); font-size:12.5px; margin-top:3px; word-break:break-word; }
+  button.more { border:0; background:var(--btn); color:var(--fg); border-radius:8px; padding:4px 10px; font-size:12.5px; margin-top:5px; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:var(--bg); border-radius:8px; padding:8px; max-height:340px; overflow:auto; margin:6px 0 0; }
+  code { font-size:12px; color:var(--muted); word-break:break-all; }
+  .empty { color:var(--muted); font-size:13px; }
+  .row { display:flex; align-items:center; gap:10px; padding:8px 0; }
+  .row + .row { border-top:1px solid var(--line); }
+  .row .name { flex:1; min-width:0; }
+  .row .name small { display:block; color:var(--muted); font-size:12.5px; }
+  .state { font-size:13px; font-weight:600; min-width:44px; text-align:right; color:var(--off); }
+  .state.on { color:var(--on); } .state.err { color:var(--warn); }
+  .btns { display:flex; gap:6px; }
+  button.act { border:0; border-radius:9px; padding:9px 13px; font-size:14.5px; background:var(--btn); color:var(--fg); min-width:52px; }
+  button.act.primary { background:var(--on); color:#fff; }
+  button:disabled { opacity:.45; }
+  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--fg); color:var(--bg);
+           padding:9px 14px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; }
+  #toast.show { opacity:.95; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { font-size:13px; border-radius:999px; padding:3px 10px; border:1px solid var(--line); }
+  .chip.up { color:var(--on); } .chip.down, .chip.warn, .chip.unknown { color:var(--warn); border-color:var(--warn); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>eruinserver</h1><span><a class="peer" href="https://miniserver.your-tailnet.ts.net/">miniserver ↗</a> <button id="refresh" type="button">새로고침</button></span></header>
+
+  <section id="health">
+    <h2>서비스 (eruinserver) <span id="health-count" style="float:right;font-weight:400;font-size:12px"></span></h2>
+    <div class="checks" id="checks"><p class="empty">불러오는 중…</p></div>
+  </section>
+
+  <section id="units">
+    <h2>켜기 · 끄기</h2>
+    <div id="unit-rows"><p class="empty">불러오는 중…</p></div>
+  </section>
+
+  <section>
+    <h2>바로가기</h2>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section id="cron">
+    <h2>예약 작업</h2>
+    <h3>Hermes cron <span id="hermes-updated" style="font-weight:400"></span></h3>
+    <div id="hermes"><p class="empty">불러오는 중…</p></div>
+    <h3>systemd 타이머 (사용자)</h3>
+    <div id="timers"><p class="empty">불러오는 중…</p></div>
+    <h3>crontab</h3>
+    <div id="crontab"><p class="empty">불러오는 중…</p></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+async function post(path, body) {
+  try {
+    const r = await fetch(path, {method:'POST', cache:'no-store', body:JSON.stringify(body),
+                                 headers:{'Content-Type':'application/json', 'X-Control':'1'}});
+    const d = await r.json(); return r.ok ? d : {ok:false, error:d.error};
+  } catch { return {ok:false, error:'network'}; }
+}
+
+const STATE = {active:['켜짐','on'], inactive:['꺼짐',''], failed:['실패','err'], activating:['시작 중',''], deactivating:['끄는 중',''], reloading:['재시작 중','']};
+const ACTION = {start:'켜기', stop:'끄기', restart:'재시작'};
+let unitPoll = null;
+
+async function loadUnits() {
+  const d = await api('/api/units'), box = $('#unit-rows');
+  if (!d.ok) { box.innerHTML = '<p class="empty">systemd 상태를 읽을 수 없습니다</p>'; return; }
+  const busy = d.units.some(u => ['activating', 'deactivating', 'reloading'].includes(u.active));
+  box.innerHTML = d.units.map(u => {
+    const [label, cls] = STATE[u.active] || [u.active, 'err'];
+    const btns = u.actions.filter(a => a === 'start' ? u.active !== 'active' : u.active === 'active')
+      .map(a => `<button class="act${a === 'start' ? ' primary' : ''}" type="button" data-unit="${esc(u.id)}" data-action="${a}" data-name="${esc(u.name)}">${ACTION[a]}</button>`).join('');
+    return `<div class="row"><div class="name">${esc(u.name)}<small>${esc(u.note)}${u.boot === 'enabled' ? ' · 부팅 시 자동 시작' : ''}</small></div>
+      <span class="state ${cls}">${esc(label)}</span><div class="btns">${btns}</div></div>`;
+  }).join('');
+  clearTimeout(unitPoll);
+  if (busy) unitPoll = setTimeout(() => { loadUnits(); loadHealth(); }, 3000);
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-unit]');
+  if (!b) return;
+  const {unit, action, name} = b.dataset;
+  if (action !== 'start' && !confirm(`${name} ${ACTION[action]}할까요?`)) return;
+  $$('button[data-unit]').forEach(x => x.disabled = true);
+  const d = await post(`/api/units/${encodeURIComponent(unit)}`, {action});
+  toast(d.ok ? `${name} ${ACTION[action]} 요청함` : `실패: ${d.error}`);
+  setTimeout(() => { loadUnits(); loadHealth(); }, 1500);
+});
+
+async function api(path) {
+  try { const r = await fetch(path, {cache:'no-store'}); const d = await r.json(); return r.ok ? d : {ok:false, error:d.error}; }
+  catch { return {ok:false, error:'network'}; }
+}
+
+function when(v) {
+  if (v === null || v === undefined || v === '') return '–';
+  const d = typeof v === 'number' ? new Date(v * 1000) : new Date(v);
+  if (isNaN(d)) return esc(v);
+  const diff = (d - Date.now()) / 1000, a = Math.abs(diff);
+  const rel = a < 90 ? `${Math.round(a)}초` : a < 5400 ? `${Math.round(a/60)}분` : a < 172800 ? `${Math.round(a/3600)}시간` : `${Math.round(a/86400)}일`;
+  const abs = d.toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
+  return `${abs} (${diff >= 0 ? rel + ' 후' : rel + ' 전'})`;
+}
+
+async function loadTiles() {
+  const d = await api('/api/services');
+  const box = $('#tiles');
+  if (!d.ok) { box.innerHTML = '<p class="empty">불러오지 못했습니다</p>'; return; }
+  const host = location.hostname;
+  box.innerHTML = d.services.map(s => `
+    <a class="tile" href="https://${host}:${s.port}/" target="_blank" rel="noopener">
+      <b>${esc(s.name)} <span class="dot ${s.up ? 'up' : 'down'}" title="${s.up ? '실행 중' : '꺼짐'}"></span></b>
+      <small>${esc(s.desc)} · :${s.port}${s.up ? '' : ' · 꺼짐'}</small>
+    </a>`).join('');
+}
+
+async function loadHealth() {
+  const d = await api('/api/health'), box = $('#checks');
+  if (!d.ok) { box.innerHTML = '<p class="empty">상태를 읽을 수 없습니다</p>'; return; }
+  const bad = d.checks.filter(c => c.status !== 'up');
+  $('#health-count').textContent = `정상 ${d.checks.length - bad.length} · 문제 ${bad.length}`;
+  box.innerHTML = [...bad, ...d.checks.filter(c => c.status === 'up')].map(c =>
+    `<span class="chip ${esc(c.status)}" title="${esc(c.detail || c.status)}">${esc(c.name)}${c.detail ? ' · ' + esc(c.detail) : ''}</span>`).join('');
+}
+
+function statusBadge(status, enabled, paused) {
+  if (paused) return '<span class="badge">일시정지</span>';
+  if (enabled === false) return '<span class="badge">꺼짐</span>';
+  if (!status) return '<span class="badge">기록 없음</span>';
+  const ok = ['ok', 'success'].includes(status);
+  return `<span class="badge ${ok ? 'ok' : 'bad'}">${esc(status)}</span>`;
+}
+
+async function loadHermes() {
+  const d = await api('/api/cron'), box = $('#hermes');
+  if (!d.ok) { box.innerHTML = '<p class="empty">Hermes cron을 읽을 수 없습니다</p>'; return; }
+  $('#hermes-updated').textContent = d.updated_at ? `· 갱신 ${new Date(d.updated_at).toLocaleTimeString('ko-KR')}` : '';
+  if (!d.jobs.length) { box.innerHTML = '<p class="empty">작업 없음</p>'; return; }
+  box.innerHTML = d.jobs.map(j => `
+    <div class="job">
+      <div class="top"><span class="name">${esc(j.name)}</span>${statusBadge(j.last_status, j.enabled, j.paused_at)}</div>
+      <div class="meta"><code>${esc(j.schedule_display)}</code> · 마지막 ${when(j.last_run_at)} · 다음 ${when(j.next_run_at)}${j.failure_streak ? ` · 연속 실패 ${j.failure_streak}` : ''}</div>
+      ${j.last_error ? `<div class="err">${esc(j.last_error)}</div>` : ''}
+      ${j.last_delivery_error ? `<div class="err">전달 오류: ${esc(j.last_delivery_error)}</div>` : ''}
+      ${j.paused_reason ? `<div class="meta">일시정지 사유: ${esc(j.paused_reason)}</div>` : ''}
+      ${j.latest_output ? `<button class="more" type="button" data-job="${esc(j.id)}">최근 출력 보기</button><div data-out="${esc(j.id)}"></div>` : ''}
+    </div>`).join('');
+}
+
+async function loadSchedules() {
+  const d = await api('/api/schedules');
+  const t = $('#timers'), c = $('#crontab');
+  if (!d.ok || d.timers === null) t.innerHTML = '<p class="empty">타이머를 읽을 수 없습니다</p>';
+  else if (!d.timers.length) t.innerHTML = '<p class="empty">없음</p>';
+  else t.innerHTML = d.timers.map(x => {
+    const status = x.active === 'activating' ? 'running' : (x.result || null);
+    return `<div class="job">
+      <div class="top"><span class="name">${esc(x.desc || x.service)}</span>${x.active === 'activating' ? '<span class="badge ok">실행 중</span>' : statusBadge(x.last ? status : null)}</div>
+      <div class="meta"><code>${esc(x.unit)}</code> · 마지막 ${when(x.last)} · 다음 ${when(x.next)}${x.exit && x.exit !== '0' ? ` · 종료 코드 ${esc(x.exit)}` : ''}</div>
+    </div>`;
+  }).join('');
+  if (!d.ok || d.crontab === null) c.innerHTML = '<p class="empty">crontab을 읽을 수 없습니다</p>';
+  else if (!d.crontab.length) c.innerHTML = '<p class="empty">없음</p>';
+  else c.innerHTML = d.crontab.map(x => `<div class="job"><div class="meta"><code>${esc(x.schedule)}</code></div><div><code style="color:inherit">${esc(x.command)}</code></div></div>`).join('');
+}
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-job]');
+  if (!btn) return;
+  const id = btn.dataset.job, slot = document.querySelector(`[data-out="${CSS.escape(id)}"]`);
+  if (slot.innerHTML) { slot.innerHTML = ''; btn.textContent = '최근 출력 보기'; return; }
+  btn.disabled = true;
+  const d = await api(`/api/cron/${encodeURIComponent(id)}/output`);
+  btn.disabled = false;
+  slot.innerHTML = d.ok ? `<div class="meta">${esc(d.file)}${d.truncated ? ' · 앞부분 64KB' : ''}</div><pre>${esc(d.text)}</pre>` : '<p class="empty">출력 없음</p>';
+  btn.textContent = '접기';
+});
+
+function refresh() { loadHealth(); loadUnits(); loadTiles(); loadHermes(); loadSchedules(); }
+$('#refresh').addEventListener('click', refresh);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+refresh();
+setInterval(() => { if (!document.hidden) { loadHealth(); loadUnits(); loadTiles(); } }, 30000);
+</script>
+</body>
+</html>

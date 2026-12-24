@@ -1,0 +1,18 @@
+[Unit]
+Description=Claude Code Remote Control (claude.ai/code ↔ eruinserver, cwd ~)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/eruin
+Environment=PATH=/home/eruin/.local/bin:/home/eruin/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+Environment=LANG=en_US.UTF-8
+ExecStart=/home/eruin/.local/bin/claude remote-control --name eruinserver
+# Exits (code 1) while a terminal `claude remote-control` serves ~; retry slowly instead of hammering.
+Restart=on-failure
+RestartSec=30
+# Stop ends the sessions it spawned too (same cgroup).
+KillMode=control-group
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

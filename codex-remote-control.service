@@ -1,0 +1,15 @@
+[Unit]
+Description=Codex Remote Control
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=%h
+ExecStart=%h/.local/bin/codex app-server daemon enable-remote-control
+ExecStart=%h/.local/bin/codex app-server daemon start
+ExecStop=%h/.local/bin/codex app-server daemon disable-remote-control
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target

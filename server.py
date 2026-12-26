@@ -9,6 +9,7 @@ import json
 import logging
 import os
 from pathlib import Path
+from threading import Lock
 import re
 import socket
 import subprocess
@@ -50,7 +51,14 @@ UNITS = {
                  'note': 'Hermes · VTuber가 사용 — 재시작만'},
     'voice': {'name': '음성 GPU', 'unit': 'voice-gpu.service', 'actions': ('restart',),
               'note': 'Hermes · VTuber가 사용 — 재시작만'},
+    'claude': {'name': 'Claude Remote Control', 'unit': 'claude-remote-control.service',
+               'actions': ('start', 'stop', 'restart'),
+               'note': 'claude.ai/code에서 이 서버 사용 — 끄면 진행 중인 원격 세션도 끝남'},
+    'codex': {'name': 'Codex Remote Control', 'unit': 'codex-remote-control.service',
+              'actions': ('start', 'stop', 'restart'),
+              'note': 'ChatGPT 앱의 Codex에서 이 서버 사용 · 끄면 원격 연결 종료'},
 }
+CODEX_CONTROL_LOCK = Lock()
 MAX_BODY = 256
 JOB_ID = re.compile(r'^[0-9a-f]{6,32}$')
 JOB_FIELDS = ('id', 'name', 'schedule_display', 'enabled', 'state', 'last_run_at', 'last_status', 'next_run_at',
@@ -152,20 +160,43 @@ def health(probe=reachable, http=http_ok, runner=run, disk=shutil.disk_usage):
     return {'ok': True, 'checks': checks}
 
 
+def outside_remote_control(main_pid, runner=run):
+    """PIDs of `claude remote-control` processes not started by the unit (e.g. one left in a terminal).
+
+    Only one may serve ~ at a time, so the unit cannot start while such a process runs."""
+    pids = []
+    for line in runner('pgrep', '-u', str(os.getuid()), '-a', '-f', 'claude remote-control').stdout.splitlines():
+        pid, _, cmd = line.partition(' ')
+        argv = cmd.split()
+        if pid.isdigit() and pid != main_pid and len(argv) >= 2 and argv[0].endswith('claude') and argv[1] == 'remote-control':
+            pids.append(int(pid))
+    return pids
+
+
 def unit_states(runner=run):
     out = []
     for uid, u in UNITS.items():
         props = dict(line.split('=', 1) for line in runner(
-            'systemctl', '--user', 'show', u['unit'], '-p', 'ActiveState,SubState,UnitFileState').stdout.splitlines() if '=' in line)
-        out.append({'id': uid, 'name': u['name'], 'note': u['note'], 'actions': list(u['actions']),
-                    'active': props.get('ActiveState', 'unknown'), 'sub': props.get('SubState'),
-                    'boot': props.get('UnitFileState')})
+            'systemctl', '--user', 'show', u['unit'], '-p', 'ActiveState,SubState,UnitFileState,MainPID').stdout.splitlines() if '=' in line)
+        item = {'id': uid, 'name': u['name'], 'note': u['note'], 'actions': list(u['actions']),
+                'active': props.get('ActiveState', 'unknown'), 'sub': props.get('SubState'),
+                'boot': props.get('UnitFileState')}
+        if uid == 'claude':
+            item['outside'] = len(outside_remote_control(props.get('MainPID', '0'), runner))
+        out.append(item)
     return out
 
 
 def unit_action(uid, action, runner=run):
     # --no-block: voice-gpu can take minutes to become ready; the page polls the state instead.
-    result = runner('systemctl', '--user', '--no-block', action, UNITS[uid]['unit'])
+    unit = UNITS[uid]['unit']
+    if uid == 'codex':
+        command = {'start': ('enable', '--now'), 'stop': ('disable', '--now'),
+                   'restart': ('try-restart',)}[action]
+        with CODEX_CONTROL_LOCK:
+            result = runner('systemctl', '--user', '--no-block', *command, unit)
+    else:
+        result = runner('systemctl', '--user', '--no-block', action, unit)
     return result.returncode == 0
 
 

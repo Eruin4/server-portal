@@ -128,7 +128,8 @@ async function loadUnits() {
     const [label, cls] = STATE[u.active] || [u.active, 'err'];
     const btns = u.actions.filter(a => a === 'start' ? u.active !== 'active' : u.active === 'active')
       .map(a => `<button class="act${a === 'start' ? ' primary' : ''}" type="button" data-unit="${esc(u.id)}" data-action="${a}" data-name="${esc(u.name)}">${ACTION[a]}</button>`).join('');
-    return `<div class="row"><div class="name">${esc(u.name)}<small>${esc(u.note)}${u.boot === 'enabled' ? ' · 부팅 시 자동 시작' : ''}</small></div>
+    const outside = u.outside ? ` · ⚠️ 터미널에서 따로 실행 중(${u.outside}개) — 그게 켜져 있으면 여기서 켤 수 없음` : '';
+    return `<div class="row"><div class="name">${esc(u.name)}<small>${esc(u.note)}${u.boot === 'enabled' ? ' · 부팅 시 자동 시작' : ''}${esc(outside)}</small></div>
       <span class="state ${cls}">${esc(label)}</span><div class="btns">${btns}</div></div>`;
   }).join('');
   clearTimeout(unitPoll);

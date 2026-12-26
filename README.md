@@ -42,3 +42,10 @@ python3 -B -m unittest -v test_server
 VTuber는 켜기/끄기/재시작, KingoGPT·음성 GPU는 Hermes가 쓰므로 **재시작만**. `systemctl --user --no-block`으로 실행하고
 화면이 3초마다 상태를 다시 읽는다. CSRF: `X-Control: 1` + JSON + `Sec-Fetch-Site: same-origin`(miniserver 제어 페이지와 같은 규칙).
 부팅 자동 시작(enable) 여부는 바꾸지 않는다.
+
+## Claude Remote Control 켜기 · 끄기 (12/11)
+`UNITS['claude']` → 사용자 유닛 `claude-remote-control.service` (사본 `claude-remote-control.service`, `~/.config/systemd/user/`에 설치).
+`~`에서 `claude remote-control --name eruinserver` 실행. 켜기/끄기/재시작. **끄면 그 유닛이 띄운 원격 세션도 같이 끝난다**(KillMode=control-group).
+- 한 폴더는 Remote Control 하나만 serve 가능. 터미널에서 따로 띄운 `claude remote-control`이 있으면 유닛은 "already served"로
+  종료 → 30초마다 재시도. 포털이 `pgrep`으로 그런 프로세스를 찾아 ⚠️로 알려준다(포털은 그 프로세스를 끄지 않는다).
+- 부팅 자동 시작은 기본 꺼짐. 원하면 `systemctl --user enable claude-remote-control`.
